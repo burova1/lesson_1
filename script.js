@@ -1,0 +1,22 @@
+const storageKey = 'playDog.mvp.lesson01';
+const blank = { current: 1, repeats: { look: 0, signal: 0 }, understood: false, quiz: false, days: {} };
+let state = { ...blank };
+try { state = { ...blank, ...JSON.parse(localStorage.getItem(storageKey) || '{}'), repeats: { ...blank.repeats, ...JSON.parse(localStorage.getItem(storageKey) || '{}').repeats }, days: { ...blank.days, ...JSON.parse(localStorage.getItem(storageKey) || '{}').days } }; } catch { localStorage.removeItem(storageKey); }
+const screens = [...document.querySelectorAll('.screen')];
+const toast = document.querySelector('[data-toast]');
+let toastTimer;
+const save = () => localStorage.setItem(storageKey, JSON.stringify(state));
+function notify(text) { toast.textContent = text; toast.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => toast.classList.remove('show'), 2800); }
+function paintCounter(name) { const box = document.querySelector(`[data-counter="${name}"]`); box.innerHTML = Array.from({ length: 5 }, (_, i) => `<i class="${i < state.repeats[name] ? 'done' : ''}"></i>`).join(''); box.setAttribute('aria-label', `${state.repeats[name]} із 5 повторів`); const message = document.querySelector(`[data-success="${name}"]`); message.textContent = state.repeats[name] === 5 ? '🎉 5/5 — чудово!' : `${state.repeats[name]}/5`; document.querySelector(`[data-unlock="${name}"]`).classList.toggle('locked', state.repeats[name] < 5); }
+function show(step, saveStep = true) { step = Math.max(1, Math.min(18, step)); state.current = step; if (saveStep) save(); screens.forEach(s => s.classList.toggle('active', +s.dataset.screen === step)); document.querySelector('[data-step-label]').textContent = `Крок ${step} із 18`; const percent = Math.round(step / 18 * 100); document.querySelector('[data-percent]').textContent = `${percent}%`; document.querySelector('[data-progress]').style.width = `${percent}%`; window.scrollTo({ top: 0, behavior: 'smooth' }); }
+function sync() { paintCounter('look'); paintCounter('signal'); document.querySelector('[data-unlock="understood"]').classList.toggle('locked', !state.understood); document.querySelector('[data-unlock="quiz"]').classList.toggle('locked', !state.quiz); document.querySelectorAll('[data-day]').forEach(box => box.checked = Boolean(state.days[box.dataset.day])); }
+document.querySelectorAll('[data-next]').forEach(button => button.addEventListener('click', () => show(state.current + 1)));
+document.querySelectorAll('[data-back]').forEach(button => button.addEventListener('click', () => show(state.current - 1)));
+document.querySelectorAll('[data-repeat]').forEach(button => button.addEventListener('click', () => { const name = button.dataset.repeat; if (state.repeats[name] < 5) { state.repeats[name]++; save(); paintCounter(name); if (state.repeats[name] === 5) notify('Супер! П’ять повторів виконано.'); } else notify('Усі п’ять повторів уже відмічені.'); }));
+document.querySelector('[data-confirm]').addEventListener('click', () => { state.understood = true; save(); sync(); notify('Чудово, продовжуємо.'); });
+document.querySelector('[data-check-quiz]').addEventListener('click', () => { const values = ['q1', 'q2', 'q3'].map(name => document.querySelector(`input[name="${name}"]:checked`)?.value); const correct = values.filter(value => value === '1').length; const result = document.querySelector('[data-quiz-result]'); if (values.includes(undefined)) { result.textContent = 'Обери відповідь на кожне запитання.'; return; } state.quiz = true; save(); sync(); result.textContent = correct === 3 ? '3/3 — ідеально! Ти все зрозуміла.' : `${correct}/3 — добре! Перечитай підказки й рухайся далі.`; });
+document.querySelectorAll('[data-day]').forEach(box => box.addEventListener('change', () => { state.days[box.dataset.day] = box.checked; save(); }));
+function restart() { state = { ...blank, repeats: { look: 0, signal: 0 }, days: {} }; save(); sync(); show(1); document.querySelector('[data-resume-modal]').hidden = true; notify('Урок розпочато спочатку.'); }
+document.querySelectorAll('[data-restart]').forEach(button => button.addEventListener('click', event => { event.preventDefault(); restart(); }));
+document.querySelector('[data-resume]').addEventListener('click', () => { document.querySelector('[data-resume-modal]').hidden = true; show(state.current, false); });
+sync(); show(state.current, false); if (state.current > 1) { document.querySelector('[data-resume-step]').textContent = `кроці ${state.current} із 18`; document.querySelector('[data-resume-modal]').hidden = false; }
