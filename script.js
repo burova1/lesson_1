@@ -1,22 +1,34 @@
-const storageKey = 'playDog.mvp.lesson01';
-const blank = { current: 1, repeats: { look: 0, signal: 0 }, understood: false, quiz: false, days: {} };
-let state = { ...blank };
-try { state = { ...blank, ...JSON.parse(localStorage.getItem(storageKey) || '{}'), repeats: { ...blank.repeats, ...JSON.parse(localStorage.getItem(storageKey) || '{}').repeats }, days: { ...blank.days, ...JSON.parse(localStorage.getItem(storageKey) || '{}').days } }; } catch { localStorage.removeItem(storageKey); }
-const screens = [...document.querySelectorAll('.screen')];
-const toast = document.querySelector('[data-toast]');
-let toastTimer;
-const save = () => localStorage.setItem(storageKey, JSON.stringify(state));
-function notify(text) { toast.textContent = text; toast.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => toast.classList.remove('show'), 2800); }
-function paintCounter(name) { const box = document.querySelector(`[data-counter="${name}"]`); box.innerHTML = Array.from({ length: 5 }, (_, i) => `<i class="${i < state.repeats[name] ? 'done' : ''}"></i>`).join(''); box.setAttribute('aria-label', `${state.repeats[name]} із 5 повторів`); const message = document.querySelector(`[data-success="${name}"]`); message.textContent = state.repeats[name] === 5 ? '🎉 5/5 — чудово!' : `${state.repeats[name]}/5`; document.querySelector(`[data-unlock="${name}"]`).classList.toggle('locked', state.repeats[name] < 5); }
-function show(step, saveStep = true) { step = Math.max(1, Math.min(18, step)); state.current = step; if (saveStep) save(); screens.forEach(s => s.classList.toggle('active', +s.dataset.screen === step)); document.querySelector('[data-step-label]').textContent = `Крок ${step} із 18`; const percent = Math.round(step / 18 * 100); document.querySelector('[data-percent]').textContent = `${percent}%`; document.querySelector('[data-progress]').style.width = `${percent}%`; window.scrollTo({ top: 0, behavior: 'smooth' }); }
-function sync() { paintCounter('look'); paintCounter('signal'); document.querySelector('[data-unlock="understood"]').classList.toggle('locked', !state.understood); document.querySelector('[data-unlock="quiz"]').classList.toggle('locked', !state.quiz); document.querySelectorAll('[data-day]').forEach(box => box.checked = Boolean(state.days[box.dataset.day])); }
-document.querySelectorAll('[data-next]').forEach(button => button.addEventListener('click', () => show(state.current + 1)));
-document.querySelectorAll('[data-back]').forEach(button => button.addEventListener('click', () => show(state.current - 1)));
-document.querySelectorAll('[data-repeat]').forEach(button => button.addEventListener('click', () => { const name = button.dataset.repeat; if (state.repeats[name] < 5) { state.repeats[name]++; save(); paintCounter(name); if (state.repeats[name] === 5) notify('Супер! П’ять повторів виконано.'); } else notify('Усі п’ять повторів уже відмічені.'); }));
-document.querySelector('[data-confirm]').addEventListener('click', () => { state.understood = true; save(); sync(); notify('Чудово, продовжуємо.'); });
-document.querySelector('[data-check-quiz]').addEventListener('click', () => { const values = ['q1', 'q2', 'q3'].map(name => document.querySelector(`input[name="${name}"]:checked`)?.value); const correct = values.filter(value => value === '1').length; const result = document.querySelector('[data-quiz-result]'); if (values.includes(undefined)) { result.textContent = 'Обери відповідь на кожне запитання.'; return; } state.quiz = true; save(); sync(); result.textContent = correct === 3 ? '3/3 — ідеально! Ти все зрозуміла.' : `${correct}/3 — добре! Перечитай підказки й рухайся далі.`; });
-document.querySelectorAll('[data-day]').forEach(box => box.addEventListener('change', () => { state.days[box.dataset.day] = box.checked; save(); }));
-function restart() { state = { ...blank, repeats: { look: 0, signal: 0 }, days: {} }; save(); sync(); show(1); document.querySelector('[data-resume-modal]').hidden = true; notify('Урок розпочато спочатку.'); }
-document.querySelectorAll('[data-restart]').forEach(button => button.addEventListener('click', event => { event.preventDefault(); restart(); }));
-document.querySelector('[data-resume]').addEventListener('click', () => { document.querySelector('[data-resume-modal]').hidden = true; show(state.current, false); });
-sync(); show(state.current, false); if (state.current > 1) { document.querySelector('[data-resume-step]').textContent = `кроці ${state.current} із 18`; document.querySelector('[data-resume-modal]').hidden = false; }
+const KEY='playDog.lesson01.v2';
+const blank=()=>({current:1,repeats:{look:0,signal:0},understood:false,quiz:false,days:{}});
+let state=blank();
+try{const s=JSON.parse(localStorage.getItem(KEY)||'{}');state={...blank(),...s,repeats:{...blank().repeats,...s.repeats},days:{...s.days}}}catch{}
+const $=(q)=>document.querySelector(q),$$=(q)=>[...document.querySelectorAll(q)];
+const screens=$$('.screen'),TOTAL=screens.length;
+let tt;const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(state))}catch{}};
+const notify=t=>{const e=$('[data-toast]');e.textContent=t;e.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>e.classList.remove('show'),2600)};
+function paint(n){const c=$(`[data-counter="${n}"]`);c.innerHTML=Array.from({length:5},(_,i)=>`<i class="${i<state.repeats[n]?'done':''}"></i>`).join('');
+ $(`[data-success="${n}"]`).textContent=state.repeats[n]===5?'🎉 5 із 5 — чудово!':`${state.repeats[n]} із 5`;
+ $(`[data-unlock="${n}"]`).classList.toggle('locked',state.repeats[n]<5)}
+function show(n,persist=true){n=Math.max(1,Math.min(TOTAL,n));state.current=n;if(persist)save();
+ screens.forEach((s,i)=>s.classList.toggle('active',i+1===n));
+ const p=Math.round(n/TOTAL*100);$('[data-step-label]').textContent=`Крок ${n} із ${TOTAL}`;$('[data-percent]').textContent=p+'%';$('[data-progress]').style.width=p+'%';scrollTo({top:0})}
+function sync(){paint('look');paint('signal');$('[data-unlock="understood"]').classList.toggle('locked',!state.understood);$('[data-unlock="quiz"]').classList.toggle('locked',!state.quiz);$$('[data-day]').forEach(b=>b.checked=!!state.days[b.dataset.day]);updateDays()}
+function updateDays(){const n=Object.values(state.days).filter(Boolean).length;$('[data-days-count]').textContent=`Виконано днів: ${n} із 7`}
+$$('[data-next]').forEach(b=>b.onclick=()=>show(state.current+1));
+$$('[data-back]').forEach(b=>b.onclick=()=>show(state.current-1));
+$$('[data-repeat]').forEach(b=>b.onclick=()=>{const n=b.dataset.repeat;if(state.repeats[n]<5){state.repeats[n]++;save();paint(n);if(state.repeats[n]===5)notify('Супер! П’ять повторів є.')}else notify('Усі п’ять повторів уже відмічені.')});
+$('[data-confirm]').onclick=()=>{state.understood=true;save();sync();notify('Чудово, їдемо далі.')};
+$('[data-check-quiz]').onclick=()=>{const v=['q1','q2','q3','q4','q5'].map(n=>$(`input[name="${n}"]:checked`)?.value);const r=$('[data-quiz-result]');
+ if(v.includes(undefined)){r.textContent='Обери відповідь на кожне запитання.';return}
+ const ok=v.filter(x=>x==='1').length;state.quiz=true;save();sync();
+ r.textContent=ok===5?'5 із 5 — ідеально! 🎉':`${ok} із 5 — добре! Підказки на попередніх кроках допоможуть, але можна рухатися далі.`};
+$$('[data-day]').forEach(b=>b.onchange=()=>{state.days[b.dataset.day]=b.checked;save();updateDays()});
+function restart(){state=blank();save();sync();show(1);$('[data-modal]').hidden=true;notify('Урок розпочато спочатку.')}
+$$('[data-restart]').forEach(b=>b.onclick=e=>{e.preventDefault();restart()});
+$('[data-resume]').onclick=()=>{$('[data-modal]').hidden=true;show(state.current,false)};
+// якщо картинки Міні-Руни ще немає — показуємо заглушку
+addEventListener('error',e=>{const i=e.target;if(i.tagName!=='IMG')return;
+ if(i.dataset.fb&&!i.dataset.tried){i.dataset.tried=1;i.src=i.dataset.fb;return}
+ const d=document.createElement('div');d.className='ph';d.textContent='Міні-Руна: '+(i.dataset.name||'');i.replaceWith(d)},true);
+sync();show(state.current,false);
+if(state.current>1){$('[data-resume-step]').textContent=`кроці ${state.current} із ${TOTAL}`;$('[data-modal]').hidden=false}
